@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import ForeignKey, String, Text, func
+from sqlalchemy import DateTime, ForeignKey, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -27,10 +27,12 @@ class Note(Base):
         server_default=func.now(), onupdate=func.now()
     )
 
-    user: Mapped["User"] = relationship(back_populates="notes")
-    tags: Mapped[list["Tag"]] = relationship(
-        secondary=note_tags, back_populates="notes"
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime, nullable=True, index=True
     )
 
+    user: Mapped["User"] = relationship()
+    tags: Mapped[list["Tag"]] = relationship(secondary=note_tags)
+    
     def __repr__(self) -> str:
         return f"<Note id={self.id} title={self.title!r}>"

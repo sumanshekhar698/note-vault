@@ -187,6 +187,7 @@ Routes that declare `user: CurrentUser` are secured. Routes that do not (e.g. `/
 | `user_id` | `INT` FK → `users.id` | `ON DELETE CASCADE`, indexed |
 | `created_at` | `DATETIME` | Server default |
 | `updated_at` | `DATETIME` | Server default + `onupdate` |
+| `deleted_at` | `DATETIME` NULL | Trash timestamp; `NULL` means active |
 
 #### `tags`
 
@@ -210,6 +211,7 @@ Routes that declare `user: CurrentUser` are secured. Routes that do not (e.g. `/
 |----------|-------------|
 | `df971baaf195` | Create `users`, `notes`, `tags`, `note_tags` |
 | `bc8511c07b3f` | Add `users.bio` |
+| `4f0c2a8f1d7e` | Add `notes.deleted_at` for soft delete |
 
 ---
 

@@ -23,8 +23,11 @@ class User(Base):
     bio: Mapped[str | None] = mapped_column(String(255))
 
     notes: Mapped[list["Note"]] = relationship(
-        back_populates="user", cascade="all, delete-orphan"
+        "Note",
+        primaryjoin="and_(User.id == Note.user_id, Note.deleted_at.is_(None))",
+        viewonly=True,
     )
+    
     tags: Mapped[list["Tag"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
