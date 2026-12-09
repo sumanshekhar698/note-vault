@@ -44,6 +44,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "alembic/env.py" = ["E402"]  # models import after path setup is intentional when present
+"scripts/*.py" = ["E402"]  # sys.path bootstrap before app imports
 
 [tool.ruff.format]
 quote-style = "double"

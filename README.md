@@ -21,19 +21,20 @@ Users register/login with JWT (Bearer tokens), then create and manage their own 
 3. [🏗️ Architecture](#️-architecture)
 4. [🗄️ Database schema](#️-database-schema)
 5. [🌐 API overview](#-api-overview)
-6. [🧰 Prerequisites](#-prerequisites)
-7. [⚡ Install uv](#-install-uv)
-8. [🐬 Install MySQL](#-install-mysql)
-9. [🚀 Project setup](#-project-setup)
-10. [▶️ Running the app](#️-running-the-app)
-11. [🔄 Migrations (Alembic)](#-migrations-alembic)
-12. [🧪 Usage / try the API](#-usage--try-the-api)
-13. [🛠️ Makefile shortcuts](#️-makefile-shortcuts)
-14. [🔐 Auth flow](#-auth-flow-how-security-works)
-15. [📁 Project layout](#-project-layout)
-16. [🔑 Environment variables](#-environment-variables)
-17. [🩹 Troubleshooting](#-troubleshooting)
-18. [📄 License / notes](#-license--notes)
+6. [🗑️ Soft delete (trash)](#️-soft-delete-trash)
+7. [🧰 Prerequisites](#-prerequisites)
+8. [⚡ Install uv](#-install-uv)
+9. [🐬 Install MySQL](#-install-mysql)
+10. [🚀 Project setup](#-project-setup)
+11. [▶️ Running the app](#️-running-the-app)
+12. [🔄 Migrations (Alembic)](#-migrations-alembic)
+13. [🧪 Usage / try the API](#-usage--try-the-api)
+14. [🛠️ Makefile shortcuts](#️-makefile-shortcuts)
+15. [🔐 Auth flow](#-auth-flow-how-security-works)
+16. [📁 Project layout](#-project-layout)
+17. [🔑 Environment variables](#-environment-variables)
+18. [🩹 Troubleshooting](#-troubleshooting)
+19. [📄 License / notes](#-license--notes)
 
 ---
 
@@ -43,6 +44,7 @@ Users register/login with JWT (Bearer tokens), then create and manage their own 
 - 🔒 Password hashing with **Argon2** (`pwdlib`)
 - 🎫 JWT access tokens (**HS256**, configurable expiry)
 - 🗒️ Notes **CRUD** scoped to the authenticated user (IDOR-safe ownership checks)
+- 🗑️ Notes **soft delete** (trash → restore or permanent delete)
 - ❤️ Health endpoints for app + database
 - 🔄 Schema changes via **Alembic** migrations
 - ⚙️ Settings via `.env` + `pydantic-settings`
@@ -62,13 +64,15 @@ Build order used for this project (and a sensible learning path):
 | **4** | Notes API | Routers + services for note CRUD (temporary “dev user” auth) | ✅ Done |
 | **5** | Auth API | Register, login, password hash, JWT create/decode | ✅ Done |
 | **6** | Secure routes | Replace temp user with `OAuth2PasswordBearer` + `CurrentUser` | ✅ Done |
-| **7** | Tags API | CRUD tags; attach/detach tags on notes | 🧭 Planned |
-| **8** | Hardening | Refresh tokens, rate limits, tests, Docker, CI | 🧭 Planned |
+| **7** | Soft delete | `deleted_at`, trash / restore / permanent delete | ✅ Done |
+| **8** | Tags API | CRUD tags; attach/detach tags on notes | 🧭 Planned |
+| **9** | Hardening | Refresh tokens, rate limits, tests, Docker, CI | 🧭 Planned |
 
 ### 📌 Phase notes
 
 - **Phase 4 → 6:** Early notes routes used a hardcoded dev user (`deps_old.py`). Production path is JWT in `app/core/deps.py`.
-- **Phase 7:** Tables for tags already exist; HTTP surface is not wired yet.
+- **Phase 7:** Soft delete lives in `note_service` + notes router; see [Soft delete (trash)](#️-soft-delete-trash).
+- **Phase 8:** Tables for tags already exist; HTTP surface is not wired yet.
 - Keep phases incremental: schema → migrate → API → auth → secure.
 
 ---
@@ -150,6 +154,7 @@ Routes that declare `user: CurrentUser` are secured. Routes that do not (e.g. `/
 │ is_active    │   │     │ is_pinned    │                │
 │ created_at   │   │     │ created_at   │                │
 │ bio NULL     │   │     │ updated_at   │                │
+│              │   │     │ deleted_at   │                │
 └──────────────┘   │     └──────┬───────┘                │
                    │            │                        │
                    │            │     ┌────────────┐     │
@@ -187,6 +192,7 @@ Routes that declare `user: CurrentUser` are secured. Routes that do not (e.g. `/
 | `user_id` | `INT` FK → `users.id` | `ON DELETE CASCADE`, indexed |
 | `created_at` | `DATETIME` | Server default |
 | `updated_at` | `DATETIME` | Server default + `onupdate` |
+| `deleted_at` | `DATETIME` NULL | Soft delete; `NULL` = active, indexed |
 
 #### `tags`
 
@@ -210,6 +216,7 @@ Routes that declare `user: CurrentUser` are secured. Routes that do not (e.g. `/
 |----------|-------------|
 | `df971baaf195` | Create `users`, `notes`, `tags`, `note_tags` |
 | `bc8511c07b3f` | Add `users.bio` |
+| `a659add30aa7` | Add `notes.deleted_at` (+ index) |
 
 ---
 
@@ -223,13 +230,94 @@ Routes that declare `user: CurrentUser` are secured. Routes that do not (e.g. `/
 | `POST` | `/auth/register` | Public | Create user (JSON) |
 | `POST` | `/auth/login` | Public | Login (form: `username`=email, `password`) → JWT |
 | `GET` | `/users/me` | Bearer | Current user profile |
-| `GET` | `/notes` | Bearer | List own notes |
+| `GET` | `/notes` | Bearer | List own **active** notes |
 | `POST` | `/notes` | Bearer | Create note |
-| `GET` | `/notes/{id}` | Bearer | Get own note |
-| `PATCH` | `/notes/{id}` | Bearer | Partial update |
-| `DELETE` | `/notes/{id}` | Bearer | Delete note (`204`) |
+| `GET` | `/notes/trash` | Bearer | List own trashed notes (includes `deleted_at`) |
+| `DELETE` | `/notes/trash` | Bearer | Permanently delete all own trashed notes (`204`) |
+| `DELETE` | `/notes/trash/expired` | Bearer | Purge own trash older than 30 days → `{"purged": N}` |
+| `GET` | `/notes/{id}` | Bearer | Get own **active** note |
+| `PATCH` | `/notes/{id}` | Bearer | Partial update (active only) |
+| `DELETE` | `/notes/{id}` | Bearer | Soft-delete → trash (`204`) |
+| `POST` | `/notes/{id}/restore` | Bearer | Restore from trash (`200`) |
+| `DELETE` | `/notes/{id}/permanent` | Bearer | Hard-delete a trashed note (`204`) |
 
 Interactive docs: **http://127.0.0.1:8000/docs**
+
+---
+
+## 🗑️ Soft delete (trash)
+
+`DELETE /notes/{id}` no longer removes the row. It sets `deleted_at` (UTC). The note stays in the DB until restore or permanent delete.
+
+### Design
+
+| Piece | Choice |
+|-------|--------|
+| Column | `notes.deleted_at` nullable, **no default**, indexed (`NULL` = active) |
+| Soft delete | `delete_note` sets `deleted_at = now(UTC)` |
+| Active reads | `list` / `get` / `update` / soft-delete use `get_owned_note` (`deleted_at IS NULL`) |
+| Trash reads | `get_owned_note_any` finds owned notes even when trashed (restore / permanent) |
+| Schema | `NoteTrashRead` extends `NoteRead` with `deleted_at` |
+| Route order | `GET`/`DELETE /notes/trash` (+ `/trash/expired`) registered **before** `/{note_id}` so `"trash"` is not parsed as an id |
+| Ownership | Every query filters `user_id`; other users get `404` (including trash / restore / permanent) |
+| Expired purge (user) | `DELETE /notes/trash/expired` hard-deletes **this user’s** trash older than **30 days** |
+| Expired purge (cron) | `scripts/purge_expired_trash.py` hard-deletes **everyone’s** expired trash (same 30-day rule) |
+
+Status codes that matter:
+
+- Soft-delete when already trashed → **404**
+- Restore an active note → **409**
+- Permanent-delete an active note → **409**
+
+Logic lives in `app/services/note_service.py`; routers stay thin.
+
+### Relationship leak points
+
+SQLAlchemy relationships do **not** apply the `deleted_at IS NULL` filter:
+
+- `User.notes` — loading `user.notes` can include trashed notes
+- `Tag.notes` — via `note_tags`, can include trashed notes
+
+**How we handle it:** HTTP note endpoints never use those relationships for listing. They always go through `note_service` queries that filter explicitly. When a Tags API is added, tag↔note endpoints must reuse the same active/trash helpers (or a shared `primaryjoin`) so deleted notes do not leak.
+
+### Cron / scheduled purge (all users)
+
+Manual run:
+
+```powershell
+make purge-trash
+# or
+uv run python scripts/purge_expired_trash.py
+uv run python scripts/purge_expired_trash.py --days 30
+```
+
+**Linux / macOS cron** (daily at 03:15, adjust the project path):
+
+```cron
+15 3 * * * cd /path/to/note-vault && uv run python scripts/purge_expired_trash.py >> /var/log/notevault-purge.log 2>&1
+```
+
+**Windows Task Scheduler:** create a daily task that runs:
+
+```powershell
+cd C:\Users\suman\Downloads\code\python\FAST_API\note-vault
+uv run python scripts/purge_expired_trash.py
+```
+
+The HTTP endpoint stays for “purge my expired trash now”; the script is what you schedule for the whole database.
+
+#### Scheduling options (explore later)
+
+Today we use an **external** trigger (OS cron / Task Scheduler) calling `scripts/purge_expired_trash.py`. Other approaches we may try later:
+
+| Approach | Idea | Pros | Watch-outs |
+|----------|------|------|------------|
+| **OS / host cron** (current) | Cron, Task Scheduler, K8s CronJob, host “scheduled job” | Simple; works even if API workers restart; no extra deps | Must deploy/ops the schedule separately |
+| **APScheduler** | Schedule inside the FastAPI process on startup | Easy in a single-process app | Multiple workers can run the job **twice** unless you add locking |
+| **FastAPI lifespan + `asyncio`** | DIY sleep loop in app lifespan | No third-party lib | Weak for production; same multi-worker issue |
+| **Celery Beat / ARQ / RQ** | Job queue + beat/scheduler | Solid for production | Needs Redis/broker and more ops |
+
+**Rule of thumb:** learning / one process → script+cron or APScheduler is fine; multiple API replicas → prefer **external cron** (or a real beat/queue), not “schedule inside every FastAPI worker.”
 
 ---
 
@@ -513,6 +601,7 @@ Optional. Install GNU Make on Windows first (`winget install ezwinports.make`, C
 | `make lint-fix` | Auto-fix Ruff lint issues |
 | `make sql-lint` | Lint `sql/` with SQLFluff (MySQL) |
 | `make sql-fix` | Auto-format `sql/` with SQLFluff |
+| `make purge-trash` | Purge all users’ trash older than 30 days |
 
 `make` is installed globally; each project’s local `Makefile` defines its targets.
 
@@ -625,6 +714,8 @@ note-vault/
 ├── sql/                     # raw .sql scripts (linted by SQLFluff)
 │   ├── create_database.sql  # create DB + user
 │   └── example_select_notes.sql
+├── scripts/
+│   └── purge_expired_trash.py  # cron: purge expired trash (all users)
 ├── alembic.ini
 ├── Makefile
 ├── pyproject.toml           # deps + [tool.ruff]

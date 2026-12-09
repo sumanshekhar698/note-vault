@@ -1,4 +1,4 @@
-.PHONY: help install sync dev run upgrade downgrade revision current history heads secret lint format lint-fix sql-lint sql-fix
+.PHONY: help install sync dev run upgrade downgrade revision current history heads secret lint format lint-fix sql-lint sql-fix purge-trash
 
 # Usage: make <target>
 #        make revision m="added bio column"
@@ -24,6 +24,7 @@ help:
 	@echo   make lint-fix   Auto-fix lint issues with Ruff
 	@echo   make sql-lint    Lint SQL under sql/ with SQLFluff
 	@echo   make sql-fix   Auto-format SQL under sql/ with SQLFluff
+	@echo   make purge-trash Purge trash older than 30 days (all users)
 
 install:
 	uv sync
@@ -74,3 +75,6 @@ sql-lint:
 
 sql-fix:
 	uv run sqlfluff fix sql/ --force
+
+purge-trash:
+	uv run python scripts/purge_expired_trash.py

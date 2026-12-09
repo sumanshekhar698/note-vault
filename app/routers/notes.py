@@ -2,7 +2,7 @@ from fastapi import APIRouter, status
 
 from app.core.deps import CurrentUser
 from app.database import SessionDep
-from app.schemas import NoteCreate, NoteRead, NoteUpdate
+from app.schemas import NoteCreate, NoteRead, NoteTrashRead, NoteUpdate
 from app.services import note_service
 
 router = APIRouter(prefix="/notes", tags=["notes"])
@@ -18,6 +18,24 @@ def create_note(payload: NoteCreate, db: SessionDep, user: CurrentUser):
     return note_service.create_note(db, user, payload)
 
 
+# Static /trash paths must be declared before /{note_id}, or "trash" is parsed as an id.
+@router.get("/trash", response_model=list[NoteTrashRead])
+def list_trash(db: SessionDep, user: CurrentUser):
+    return note_service.list_trashed_notes(db, user)
+
+
+@router.delete("/trash", status_code=status.HTTP_204_NO_CONTENT)
+def empty_trash(db: SessionDep, user: CurrentUser) -> None:
+    note_service.empty_trash(db, user)
+
+
+@router.delete("/trash/expired")
+def purge_expired_trash(db: SessionDep, user: CurrentUser) -> dict[str, int]:
+    """Permanently delete this user's trashed notes older than 30 days."""
+    purged = note_service.purge_expired_trash(db, user)
+    return {"purged": purged}
+
+
 @router.get("/{note_id}", response_model=NoteRead)
 def get_note(note_id: int, db: SessionDep, user: CurrentUser):
     return note_service.get_owned_note(db, user, note_id)
@@ -31,3 +49,13 @@ def update_note(note_id: int, payload: NoteUpdate, db: SessionDep, user: Current
 @router.delete("/{note_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_note(note_id: int, db: SessionDep, user: CurrentUser) -> None:
     note_service.delete_note(db, user, note_id)
+
+
+@router.post("/{note_id}/restore", response_model=NoteRead)
+def restore_note(note_id: int, db: SessionDep, user: CurrentUser):
+    return note_service.restore_note(db, user, note_id)
+
+
+@router.delete("/{note_id}/permanent", status_code=status.HTTP_204_NO_CONTENT)
+def permanently_delete_note(note_id: int, db: SessionDep, user: CurrentUser) -> None:
+    note_service.permanently_delete_note(db, user, note_id)
