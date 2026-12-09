@@ -1,9 +1,9 @@
 from logging.config import fileConfig
 
-from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 import app.models  # noqa: F401  loads every model into Base.metadata
+from alembic import context
 from app.config import settings
 from app.database import Base
 

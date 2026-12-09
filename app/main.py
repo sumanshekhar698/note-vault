@@ -1,10 +1,9 @@
 from fastapi import FastAPI
 from sqlalchemy import text
-from app.routers import auth, notes, users
 
 from app.config import settings
 from app.database import SessionDep
-
+from app.routers import auth, notes, users
 
 app = FastAPI(title=settings.app_name, debug=settings.debug)
 
