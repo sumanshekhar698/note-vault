@@ -8,7 +8,7 @@ from app.config import settings
 from app.database import Base
 
 config = context.config
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+
 # Use the database URL from .env instead of alembic.ini
 config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
 

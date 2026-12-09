@@ -535,10 +535,19 @@ uv run ruff format .
 uv run ruff check --fix .
 ```
 
+#### Black-compatible formatting
+
+[`ruff format`](https://docs.astral.sh/ruff/formatter/) follows the style of **[Black](https://black.readthedocs.io/)**, the widely used opinionated Python formatter. You do **not** need Black installed — Ruff implements the same layout rules (faster, one tool with the linter).
+
+Notable behaviors:
+
+- If a statement fits within `line-length` (**120** here), the formatter may collapse a multi-line call into **one line**. That is intentional, not a bug.
+- With `target-version = "py314"`, Ruff may also drop optional parentheses (e.g. `except A, B:` is valid on Python 3.14+).
+
 | Setting | Value | Meaning |
 |---------|--------|---------|
 | `target-version` | `py314` | Match project Python |
-| `line-length` | `120` | Same soft limit as SQLFluff |
+| `line-length` | `120` | Soft wrap limit (Black-style); same as SQLFluff |
 | Lint rules | `E`, `W`, `F`, `I`, `B`, `UP` | pycodestyle, Pyflakes, isort, bugbear, pyupgrade |
 | Ignored | `UP037` | Keep quoted `Mapped["Model"]` forward refs |
 | `extend-exclude` | `.venv`, `alembic/versions` | Skip venv and applied migration history |

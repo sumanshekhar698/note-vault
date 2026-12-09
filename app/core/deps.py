@@ -12,7 +12,7 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 # Look for Authorization: Bearer <token>
 # Return the <token> string
 # If missing → raise 401
-# tokenUrl="/auth/login" does not call login on every request. 
+# tokenUrl="/auth/login" does not call login on every request.
 # It only tells OpenAPI/Swagger: “to get a token, use this login URL” (so the Authorize button knows where to go).
 
 

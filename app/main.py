@@ -9,7 +9,6 @@ from app.database import SessionDep
 app = FastAPI(title=settings.app_name, debug=settings.debug)
 
 
-
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(notes.router)
@@ -20,14 +19,17 @@ app.include_router(notes.router)
 #     result = db.execute(text("SELECT 'Hello, World!'"))
 #     return {"message": result.fetchone()[0]}
 
+
 @app.get("/")
 def root():
     result = {"message": f"Hello, {settings.app_name}!"}
     return result
 
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
 
 @app.get("/health/db")
 def health_db(db: SessionDep):

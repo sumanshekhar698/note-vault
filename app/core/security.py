@@ -30,5 +30,6 @@ def decode_access_token(token: str) -> int | None:
     try:
         payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
         return int(payload["sub"])
-    except (jwt.InvalidTokenError, KeyError, ValueError):
+    # Python 3.14+: multiple exception types may be listed without parentheses.
+    except jwt.InvalidTokenError, KeyError, ValueError:
         return None

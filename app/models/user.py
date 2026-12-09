@@ -22,12 +22,8 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     bio: Mapped[str | None] = mapped_column(String(255))
 
-    notes: Mapped[list["Note"]] = relationship(
-        back_populates="user", cascade="all, delete-orphan"
-    )
-    tags: Mapped[list["Tag"]] = relationship(
-        back_populates="user", cascade="all, delete-orphan"
-    )
+    notes: Mapped[list["Note"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    tags: Mapped[list["Tag"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
     def __repr__(self) -> str:
         return f"<User id={self.id} email={self.email}>"

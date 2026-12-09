@@ -14,11 +14,7 @@ def get_owned_note(db: Session, user: User, note_id: int) -> Note:
 
 
 def list_notes(db: Session, user: User) -> list[Note]:
-    stmt = (
-        select(Note)
-        .where(Note.user_id == user.id)
-        .order_by(Note.is_pinned.desc(), Note.updated_at.desc())
-    )
+    stmt = select(Note).where(Note.user_id == user.id).order_by(Note.is_pinned.desc(), Note.updated_at.desc())
     return list(db.scalars(stmt))
 
 
