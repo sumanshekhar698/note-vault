@@ -508,8 +508,77 @@ Optional. Install GNU Make on Windows first (`winget install ezwinports.make`, C
 | `make revision m="msg"` | Autogenerate migration |
 | `make current` / `history` / `heads` | Alembic info |
 | `make secret` | Print a JWT secret |
+| `make lint` | Lint Python with Ruff |
+| `make format` | Format Python with Ruff |
+| `make lint-fix` | Auto-fix Ruff lint issues |
+| `make sql-lint` | Lint `sql/` with SQLFluff (MySQL) |
+| `make sql-fix` | Auto-format `sql/` with SQLFluff |
 
 `make` is installed globally; each project’s local `Makefile` defines its targets.
+
+### Ruff
+
+Python lint and format for `app/` and `alembic/` (config in `pyproject.toml` under `[tool.ruff]`). Dev dependency via `uv` (`dependency-groups.dev`).
+
+```powershell
+uv sync
+make lint
+make format
+make lint-fix
+```
+
+Or without Make:
+
+```powershell
+uv run ruff check .
+uv run ruff format .
+uv run ruff check --fix .
+```
+
+| Setting | Value | Meaning |
+|---------|--------|---------|
+| `target-version` | `py314` | Match project Python |
+| `line-length` | `120` | Same soft limit as SQLFluff |
+| Lint rules | `E`, `W`, `F`, `I`, `B`, `UP` | pycodestyle, Pyflakes, isort, bugbear, pyupgrade |
+| Ignored | `UP037` | Keep quoted `Mapped["Model"]` forward refs |
+| `extend-exclude` | `.venv`, `alembic/versions` | Skip venv and applied migration history |
+| Format quotes | double | Prefer `"..."` |
+
+### SQLFluff
+
+Lint and format raw `.sql` scripts under `sql/` (e.g. `sql/create_database.sql`). Config lives in `.sqlfluff`. Dev dependency: `uv` (`dependency-groups.dev` in `pyproject.toml`).
+
+```powershell
+uv sync
+make sql-lint
+make sql-fix
+```
+
+Or without Make:
+
+```powershell
+uv run sqlfluff lint sql/
+uv run sqlfluff fix sql/
+```
+
+#### `.sqlfluff` settings
+
+| Setting | Value | Meaning |
+|---------|--------|---------|
+| `dialect` | `mysql` | Parse as MySQL |
+| `templater` | `raw` | Plain SQL only (no Jinja) |
+| `max_line_length` | `120` | Soft line-length limit |
+| `sql_file_exts` | `.sql` | Only lint `.sql` files |
+| `exclude_rules` | `ambiguous.column_count`, `structure.column_order` | Softer starter rules (re-enable later if you want) |
+| Indentation | 4 spaces | `tab_space_size = 4`, `indent_unit = space` |
+| Keywords | UPPER | e.g. `SELECT`, `FROM`, `WHERE` |
+| Identifiers | lower | table/column names |
+| Functions | UPPER | e.g. `COUNT`, `NOW` |
+| Aliases | explicit `AS` | prefer `users AS u`, not `users u` |
+
+#### `.sqlfluffignore`
+
+Ignores `.venv/`, `__pycache__/`, and **`alembic/versions/`**. Alembic revisions are Python files with embedded SQL; do not auto-format applied migration history.
 
 ---
 
@@ -544,10 +613,15 @@ note-vault/
 ├── alembic/
 │   ├── env.py
 │   └── versions/            # migration scripts
+├── sql/                     # raw .sql scripts (linted by SQLFluff)
+│   ├── create_database.sql  # create DB + user
+│   └── example_select_notes.sql
 ├── alembic.ini
 ├── Makefile
-├── pyproject.toml
+├── pyproject.toml           # deps + [tool.ruff]
 ├── uv.lock
+├── .sqlfluff                # SQLFluff style (MySQL)
+├── .sqlfluffignore
 ├── .env.example
 ├── .env                     # local secrets (do not commit)
 └── README.md

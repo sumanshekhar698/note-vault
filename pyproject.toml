@@ -14,3 +14,37 @@ dependencies = [
     "pymysql>=1.2.3",
     "sqlalchemy>=2.1.8",
 ]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.14.0",
+    "sqlfluff>=4.6.0",
+]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 120
+extend-exclude = [
+    ".venv",
+    "alembic/versions",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # Pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "UP",  # pyupgrade
+]
+ignore = [
+    "UP037",  # keep quoted forward refs in SQLAlchemy Mapped[...] annotations
+]
+
+[tool.ruff.lint.per-file-ignores]
+"alembic/env.py" = ["E402"]  # models import after path setup is intentional when present
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"

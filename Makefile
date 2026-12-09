@@ -1,4 +1,4 @@
-.PHONY: help install sync dev run upgrade downgrade revision current history heads secret
+.PHONY: help install sync dev run upgrade downgrade revision current history heads secret lint format lint-fix sql-lint sql-fix
 
 # Usage: make <target>
 #        make revision m="added bio column"
@@ -19,6 +19,11 @@ help:
 	@echo   make history     Show migration history
 	@echo   make heads       Show migration heads
 	@echo   make secret      Generate a JWT secret
+	@echo   make lint        Lint Python with Ruff
+	@echo   make format      Format Python with Ruff
+	@echo   make lint-fix   Auto-fix lint issues with Ruff
+	@echo   make sql-lint    Lint SQL under sql/ with SQLFluff
+	@echo   make sql-fix   Auto-format SQL under sql/ with SQLFluff
 
 install:
 	uv sync
@@ -54,3 +59,18 @@ heads:
 
 secret:
 	uv run python -c "import secrets; print(secrets.token_urlsafe(64))"
+
+lint:
+	uv run ruff check .
+
+format:
+	uv run ruff format .
+
+lint-fix:
+	uv run ruff check --fix .
+
+sql-lint:
+	uv run sqlfluff lint sql/
+
+sql-fix:
+	uv run sqlfluff fix sql/ --force
